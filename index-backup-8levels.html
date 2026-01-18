@@ -1,0 +1,2229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Suggestion Service - Ranking Prototype</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 200px;
+            background: #2c3e50;
+            color: white;
+            padding: 20px 0;
+            overflow-y: auto;
+        }
+
+        .sidebar h2 {
+            padding: 0 20px 20px;
+            font-size: 18px;
+            border-bottom: 1px solid #34495e;
+            margin-bottom: 10px;
+        }
+
+        .sidebar nav a {
+            display: block;
+            padding: 12px 20px;
+            color: #ecf0f1;
+            text-decoration: none;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .sidebar nav a:hover,
+        .sidebar nav a.active {
+            background: #34495e;
+        }
+
+        /* Main Content */
+        .main-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 30px;
+            background: #f5f5f5;
+        }
+
+        .content-section {
+            display: none;
+            background: white;
+            border-radius: 8px;
+            padding: 30px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .content-section.active {
+            display: block;
+        }
+
+        /* Sub-navigation tabs */
+        .sub-nav {
+            display: flex;
+            gap: 5px;
+            margin-bottom: 30px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .sub-nav a {
+            padding: 12px 20px;
+            color: #7f8c8d;
+            text-decoration: none;
+            cursor: pointer;
+            border-bottom: 3px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .sub-nav a:hover {
+            color: #2c3e50;
+        }
+
+        .sub-nav a.active {
+            color: #3498db;
+            border-bottom-color: #3498db;
+        }
+
+        .sub-section {
+            display: none;
+        }
+
+        .sub-section.active {
+            display: block;
+        }
+
+        h1 {
+            margin-bottom: 20px;
+            color: #2c3e50;
+            font-size: 28px;
+        }
+
+        h3 {
+            margin-top: 30px;
+            margin-bottom: 15px;
+            color: #34495e;
+        }
+
+        /* Tables */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            font-size: 13px;
+        }
+
+        th, td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+
+        th {
+            background: #f8f9fa;
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+        }
+
+        tr:hover {
+            background: #f8f9fa;
+        }
+
+        /* Search Input */
+        .search-input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: #3498db;
+        }
+
+        /* Form Controls */
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: #2c3e50;
+        }
+
+        .form-group input[type="text"],
+        .form-group input[type="number"],
+        .form-group select {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        .form-group input[type="checkbox"] {
+            margin-right: 8px;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        /* Sliders */
+        .slider-group {
+            margin-bottom: 25px;
+        }
+
+        .slider-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+        }
+
+        .slider-group small {
+            display: block;
+            margin-bottom: 8px;
+            color: #7f8c8d;
+            font-size: 12px;
+        }
+
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        input[type="range"] {
+            flex: 1;
+        }
+
+        .slider-value {
+            min-width: 50px;
+            text-align: right;
+            font-weight: 600;
+            color: #2c3e50;
+        }
+
+
+        /* Autocomplete */
+        .autocomplete-wrapper {
+            position: relative;
+        }
+
+        .autocomplete-dropdown {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: white;
+            border: 2px solid #3498db;
+            border-top: none;
+            border-radius: 0 0 4px 4px;
+            max-height: 400px;
+            overflow-y: auto;
+            z-index: 1000;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .autocomplete-item {
+            padding: 12px;
+            cursor: pointer;
+            border-bottom: 1px solid #eee;
+        }
+
+        .autocomplete-item:hover {
+            background: #f8f9fa;
+        }
+
+        .autocomplete-item strong {
+            display: block;
+            margin-bottom: 4px;
+            color: #2c3e50;
+        }
+
+        .autocomplete-item small {
+            color: #7f8c8d;
+        }
+
+        /* Log */
+        .log-container {
+            margin-top: 30px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .log-item {
+            background: #f8f9fa;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 12px;
+            margin-bottom: 10px;
+            cursor: pointer;
+        }
+
+        .log-item:hover {
+            background: #e9ecef;
+        }
+
+        .log-header {
+            font-weight: 600;
+            color: #2c3e50;
+            margin-bottom: 5px;
+        }
+
+        .log-details {
+            font-size: 12px;
+            color: #7f8c8d;
+        }
+
+        .log-response {
+            margin-top: 10px;
+            padding: 10px;
+            background: white;
+            border-left: 3px solid #3498db;
+            font-family: monospace;
+            font-size: 11px;
+            white-space: pre-wrap;
+            max-height: 500px;
+            overflow-y: auto;
+            display: none;
+        }
+
+        .log-item.expanded .log-response {
+            display: block;
+        }
+
+        /* Code Display */
+        pre {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 4px;
+            overflow-x: auto;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        code {
+            font-family: 'Courier New', monospace;
+        }
+
+        /* Buttons */
+        .btn {
+            padding: 10px 20px;
+            background: #3498db;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-right: 10px;
+        }
+
+        .btn:hover {
+            background: #2980b9;
+        }
+
+        .btn-secondary {
+            background: #95a5a6;
+        }
+
+        .btn-secondary:hover {
+            background: #7f8c8d;
+        }
+
+        .btn-success {
+            background: #27ae60;
+        }
+
+        .btn-success:hover {
+            background: #229954;
+        }
+
+        .btn-danger {
+            background: #e74c3c;
+        }
+
+        .btn-danger:hover {
+            background: #c0392b;
+        }
+
+        .btn-small {
+            padding: 5px 10px;
+            font-size: 12px;
+        }
+
+        /* Expandable Rows */
+        .expandable {
+            cursor: pointer;
+            color: #3498db;
+        }
+
+        .expandable:hover {
+            text-decoration: underline;
+        }
+
+        .expanded-content {
+            padding: 10px;
+            background: #f8f9fa;
+            border-left: 3px solid #3498db;
+            margin: 10px 0;
+            font-size: 12px;
+        }
+
+        /* Badges */
+        .badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 3px;
+            font-size: 11px;
+            font-weight: 600;
+            margin-right: 5px;
+        }
+
+        .badge-code {
+            background: #e74c3c;
+            color: white;
+        }
+
+        .badge-alias {
+            background: #f39c12;
+            color: white;
+        }
+
+        .badge-dt {
+            background: #3498db;
+            color: white;
+        }
+
+        .badge-carrier {
+            background: #9b59b6;
+            color: white;
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 8px;
+            padding: 30px;
+            max-width: 600px;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+        }
+
+        .modal-header {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: #2c3e50;
+        }
+
+        .modal-footer {
+            margin-top: 25px;
+            text-align: right;
+        }
+
+        /* Expandable score sections */
+        .score-section {
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            background: #fff;
+        }
+
+        .score-header {
+            padding: 15px 20px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #ddd;
+            cursor: pointer !important;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-radius: 8px 8px 0 0;
+            user-select: none;
+        }
+
+        .score-header:hover {
+            background: #e9ecef;
+        }
+
+        .score-header.collapsed {
+            border-bottom: none;
+            border-radius: 8px;
+        }
+
+        .score-header * {
+            cursor: pointer !important;
+        }
+
+        .score-title {
+            font-weight: 600;
+            font-size: 16px;
+            color: #2c3e50;
+        }
+
+        .score-expand-icon {
+            font-size: 12px;
+            color: #7f8c8d;
+            transition: transform 0.2s;
+        }
+
+        .score-expand-icon.expanded {
+            transform: rotate(180deg);
+        }
+
+        .score-body {
+            padding: 20px;
+            display: none;
+        }
+
+        .score-body.expanded {
+            display: block;
+        }
+
+        .score-weight-container {
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #eee;
+        }
+    </style>
+</head>
+<body>
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <h2>Suggestion Service</h2>
+        <nav>
+            <a href="#content" class="nav-link active" data-section="content">Content</a>
+            <a href="#suggestion" class="nav-link" data-section="suggestion">Suggestion</a>
+            <a href="#whitelabel" class="nav-link" data-section="whitelabel">White Label</a>
+        </nav>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <!-- Content Section -->
+        <div id="content" class="content-section active">
+            <h1>Database Content - Stations</h1>
+            <input type="text" class="search-input" id="content-search" placeholder="Search stations...">
+            <div style="overflow-x: auto;">
+                <table id="stations-table">
+                    <thead>
+                        <tr>
+                            <th>Code</th>
+                            <th>Names</th>
+                            <th>Country</th>
+                            <th>Coordinates</th>
+                            <th>Bookings</th>
+                            <th>Vacancies</th>
+                            <th>Alternative IDs</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="stations-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Suggestion Section -->
+        <div id="suggestion" class="content-section">
+            <h1>Suggestion Service</h1>
+
+            <div class="sub-nav">
+                <a href="#" class="sub-nav-link active" data-subsection="settings">Settings</a>
+                <a href="#" class="sub-nav-link" data-subsection="doc">Doc</a>
+                <a href="#" class="sub-nav-link" data-subsection="schema">Schema</a>
+                <a href="#" class="sub-nav-link" data-subsection="data">Data</a>
+            </div>
+
+            <!-- Settings Sub-section -->
+            <div id="settings" class="sub-section active">
+                <h3>Scoring Weights</h3>
+                <p style="margin-bottom: 20px; color: #7f8c8d;">Adjust the weights for each scoring factor. The sum should be 1.0 for proper scoring.</p>
+
+                <!-- Match Score Section -->
+                <div class="score-section">
+                    <div class="score-header collapsed" data-score="match">
+                        <span class="score-title">Match Score Weight</span>
+                        <span class="score-expand-icon">▼</span>
+                    </div>
+
+                    <!-- Always visible content -->
+                    <div style="padding: 20px; padding-bottom: 0;">
+                        <small style="display: block; margin-bottom: 10px; color: #7f8c8d;">How well the location name/code matches the search query</small>
+
+                        <div class="slider-group">
+                            <div class="slider-container">
+                                <input type="range" id="weight-level" min="0" max="1" step="0.01" value="0.5">
+                                <span class="slider-value" id="weight-level-value">0.50</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Expandable body -->
+                    <div class="score-body" id="match-score-body">
+                        <hr style="margin: 25px 0 25px 0; border: none; border-top: 1px solid #ddd;">
+
+                        <h4 style="margin-bottom: 15px; color: #2c3e50;">🔢 Level Scores (Match Quality)</h4>
+                        <p style="margin-bottom: 15px; color: #7f8c8d; font-size: 14px;">Adjust the score for each match level (0.0 to 1.0). Higher scores prioritize that match type.</p>
+                        <p style="margin-bottom: 20px; color: #e67e22; font-size: 14px;"><strong>Note:</strong> Setting a level score to 0 will completely exclude matches at that level from results.</p>
+
+                        <div class="slider-group">
+                            <label>Level 0 Score</label>
+                            <small>Exact match, user's locale or no locale (e.g., "Berlin" matches "Berlin")</small>
+                            <div class="slider-container">
+                                <input type="range" id="level-score-0" min="0" max="1" step="0.01" value="1.0">
+                                <span class="slider-value" id="level-score-0-value">1.00</span>
+                            </div>
+                        </div>
+
+                        <div class="slider-group">
+                            <label>Level 1 Score</label>
+                            <small>First word prefix, user's locale or no locale (e.g., "Ber" matches "Berlin")</small>
+                            <div class="slider-container">
+                                <input type="range" id="level-score-1" min="0" max="1" step="0.01" value="0.5">
+                                <span class="slider-value" id="level-score-1-value">0.50</span>
+                            </div>
+                        </div>
+
+                        <div class="slider-group">
+                            <label>Level 2 Score</label>
+                            <small>Intermediate word prefix, user's locale or no locale (e.g., "Central" matches "Berlin Central Station")</small>
+                            <div class="slider-container">
+                                <input type="range" id="level-score-2" min="0" max="1" step="0.01" value="0.4">
+                                <span class="slider-value" id="level-score-2-value">0.40</span>
+                            </div>
+                        </div>
+
+                        <div class="slider-group">
+                            <label>Level 3 Score</label>
+                            <small>Exact match, other locales (e.g., "Berlin" matches "Berlin" in German when user locale is English)</small>
+                            <div class="slider-container">
+                                <input type="range" id="level-score-3" min="0" max="1" step="0.01" value="0.25">
+                                <span class="slider-value" id="level-score-3-value">0.25</span>
+                            </div>
+                        </div>
+
+                        <div class="slider-group">
+                            <label>Level 4 Score</label>
+                            <small>First word prefix, other locales (e.g., "Haupt" matches "Hauptbahnhof" in German when user locale is English)</small>
+                            <div class="slider-container">
+                                <input type="range" id="level-score-4" min="0" max="1" step="0.01" value="0.2">
+                                <span class="slider-value" id="level-score-4-value">0.20</span>
+                            </div>
+                        </div>
+
+                        <div class="slider-group">
+                            <label>Level 5 Score</label>
+                            <small>Intermediate word prefix, other locales</small>
+                            <div class="slider-container">
+                                <input type="range" id="level-score-5" min="0" max="1" step="0.01" value="0.15">
+                                <span class="slider-value" id="level-score-5-value">0.15</span>
+                            </div>
+                        </div>
+
+                        <div class="slider-group">
+                            <label>Level 6 Score</label>
+                            <small>Substring in middle of word, user's locale or no locale (e.g., "lin" matches "Berlin")</small>
+                            <div class="slider-container">
+                                <input type="range" id="level-score-6" min="0" max="1" step="0.01" value="0.1">
+                                <span class="slider-value" id="level-score-6-value">0.10</span>
+                            </div>
+                        </div>
+
+                        <div class="slider-group">
+                            <label>Level 7 Score</label>
+                            <small>Substring in middle of word, other locales (e.g., "ha" in "Hauptbahnhof" when user locale is English)</small>
+                            <div class="slider-container">
+                                <input type="range" id="level-score-7" min="0" max="1" step="0.01" value="0.05">
+                                <span class="slider-value" id="level-score-7-value">0.05</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Traffic Score Section -->
+                <div class="score-section">
+                    <div class="score-header collapsed" data-score="traffic">
+                        <span class="score-title">Traffic Score Weight</span>
+                        <span class="score-expand-icon">▼</span>
+                    </div>
+
+                    <!-- Always visible content -->
+                    <div style="padding: 20px; padding-bottom: 0;">
+                        <small style="display: block; margin-bottom: 10px; color: #7f8c8d;">How frequently the location is searched and booked</small>
+
+                        <div class="slider-group">
+                            <div class="slider-container">
+                                <input type="range" id="weight-traffic" min="0" max="1" step="0.01" value="0.2">
+                                <span class="slider-value" id="weight-traffic-value">0.20</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Expandable body -->
+                    <div class="score-body" id="traffic-score-body">
+                        <hr style="margin: 25px 0 25px 0; border: none; border-top: 1px solid #ddd;">
+
+                        <h4 style="margin-bottom: 15px; color: #2c3e50;">📊 Traffic Formula Components</h4>
+                        <p style="margin-bottom: 15px; color: #7f8c8d; font-size: 14px;">Adjust how bookings and vacancies are weighted in the traffic score calculation. The sum must always equal 1.0.</p>
+
+                        <div class="slider-group">
+                            <label>Bookings Weight</label>
+                            <small>Weight for /reservations/create calls</small>
+                            <div class="slider-container">
+                                <input type="range" id="traffic-bookings-weight" min="0" max="1" step="0.01" value="0.9">
+                                <span class="slider-value" id="traffic-bookings-value">0.90</span>
+                            </div>
+                        </div>
+
+                        <div class="slider-group">
+                            <label>Vacancies Weight</label>
+                            <small>Weight for /connections/vacancy calls</small>
+                            <div class="slider-container">
+                                <input type="range" id="traffic-vacancies-weight" min="0" max="1" step="0.01" value="0.1">
+                                <span class="slider-value" id="traffic-vacancies-value">0.10</span>
+                            </div>
+                        </div>
+
+                        <p style="margin-top: 15px; padding: 10px; background: #f8f9fa; border-radius: 4px; font-size: 14px; color: #7f8c8d;">
+                            <strong>Formula:</strong> (bookings × <span id="formula-bookings">0.90</span>) + (vacancies × <span id="formula-vacancies">0.10</span>)<br>
+                            Then normalized to 0-1 scale
+                        </p>
+
+                        <p style="margin-top: 10px; padding: 10px; background: #fff3cd; border-radius: 4px; font-size: 14px; color: #856404;">
+                            💡 <strong>Tip:</strong> Bookings are weighted higher because they represent actual conversions (ratio 66:1)
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Distance Score Section -->
+                <div class="score-section">
+                    <div class="score-header collapsed" data-score="distance">
+                        <span class="score-title">Distance Score Weight</span>
+                        <span class="score-expand-icon">▼</span>
+                    </div>
+
+                    <!-- Always visible -->
+                    <div style="padding: 20px; padding-bottom: 0;">
+                        <small style="display: block; margin-bottom: 10px; color: #7f8c8d;">
+                            How close the location is to the user's location
+                        </small>
+                        <div class="slider-group">
+                            <div class="slider-container">
+                                <input type="range" id="weight-distance" min="0" max="1" step="0.01" value="0.3">
+                                <span class="slider-value" id="weight-distance-value">0.30</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Expandable body -->
+                    <div class="score-body" id="distance-score-body">
+                        <h4 style="margin-bottom: 15px; color: #2c3e50;">🌍 Distance Settings</h4>
+                        <p style="margin-bottom: 15px; color: #7f8c8d; font-size: 14px;">Configure the maximum search radius for filtering locations by distance.</p>
+
+                        <div class="slider-group">
+                            <label>Maximum Search Radius (km)</label>
+                            <small>Locations beyond this distance are excluded from results</small>
+                            <div class="slider-container">
+                                <input type="range" id="max-radius" min="100" max="5000" step="100" value="1000">
+                                <span class="slider-value" id="max-radius-value">1000 km</span>
+                            </div>
+                        </div>
+
+                        <p style="margin-top: 15px; padding: 10px; background: #f8f9fa; border-radius: 4px; font-size: 14px; color: #7f8c8d;">
+                            <strong>Formula:</strong> distance_score = 1 - (distance / max_radius)<br>
+                            (using Haversine formula)
+                        </p>
+
+                        <p style="margin-top: 10px; padding: 10px; background: #fff3cd; border-radius: 4px; font-size: 14px; color: #856404;">
+                            💡 <strong>Tip:</strong> Set to 500km for regional searches, 5000km for international searches
+                        </p>
+                    </div>
+                </div>
+
+                <div style="margin-top: 20px; padding: 15px; background: #f8f9fa; border-radius: 4px;">
+                    <strong>Total Weight: <span id="total-weight" style="color: #27ae60;">1.00</span></strong>
+                </div>
+
+                <h3 style="margin-top: 40px;">Feature Flags</h3>
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" id="carrier-code-flag">
+                        Search by Carrier-Specific Codes
+                    </label>
+                    <small style="display: block; margin-top: 5px; color: #7f8c8d;">
+                        When enabled, carrier-specific codes (e.g., KFZ codes) will be included in search results
+                    </small>
+                </div>
+            </div>
+
+            <!-- Doc Sub-section -->
+            <div id="doc" class="sub-section">
+                <h3>Overview</h3>
+                <p>The Suggestion Service ranks locations based on three factors:</p>
+                <ol style="margin: 15px 0 15px 30px; line-height: 1.8;">
+                    <li><strong>Query Relevance (Match Score)</strong> - How well the location matches the search query</li>
+                    <li><strong>Traffic Popularity</strong> - How frequently the location is booked</li>
+                    <li><strong>Geographic Proximity</strong> - How close the location is to the user</li>
+                </ol>
+
+                <h3>Level-Based Ranking</h3>
+                <p>Locations are ranked by match type and locale relevance. Each level has a configurable score (see Settings):</p>
+                <ul style="margin: 15px 0 15px 30px; line-height: 1.8;">
+                    <li><strong>Level 0:</strong> Exact match (user's locale or no locale) - Default: 1.0</li>
+                    <li><strong>Level 1:</strong> First word prefix (user's locale or no locale) - Default: 0.5</li>
+                    <li><strong>Level 2:</strong> Intermediate word prefix (user's locale or no locale) - Default: 0.4</li>
+                    <li><strong>Level 3:</strong> Exact match (other locales) - Default: 0.25</li>
+                    <li><strong>Level 4:</strong> First word prefix (other locales) - Default: 0.2</li>
+                    <li><strong>Level 5:</strong> Intermediate word prefix (other locales) - Default: 0.15</li>
+                    <li><strong>Level 6:</strong> Substring in middle of word (user's locale or no locale) - Default: 0.1</li>
+                    <li><strong>Level 7:</strong> Substring in middle of word (other locales) - Default: 0.05</li>
+                </ul>
+                <p style="color: #7f8c8d;"><em>Tip: To deprioritize matches in other locales, lower the scores for Levels 3-7 in Settings.</em></p>
+                <p style="color: #e67e22;"><strong>Important:</strong> Setting a level score to 0 will completely exclude matches at that level from search results, regardless of traffic or distance scores.</p>
+
+                <h3>Identifiers</h3>
+                <p>Each location can be searched by:</p>
+                <ul style="margin: 15px 0 15px 30px; line-height: 1.8;">
+                    <li><strong>Names:</strong> Translations in different languages (e.g., "Berlin Hauptbahnhof" in German)</li>
+                    <li><strong>Codes:</strong> Short identifiers (e.g., "BER" for Berlin, "HA" for Hagen)</li>
+                    <li><strong>Aliases:</strong> Alternative names (e.g., "São Paulo Airport (GRU)" for Guarulhos)</li>
+                </ul>
+
+                <h3>Scoring Formula</h3>
+                <pre>Final Score = (Match Score × W1) + (Traffic Score × W2) + (Distance Score × W3)
+
+Where:
+- Match Score: 0-1 (based on match level)
+- Traffic Score: 0-1 (normalized from bookings/vacancies)
+- Distance Score: 0-1 (based on proximity to user)
+- W1, W2, W3: Configurable weights (see Settings)</pre>
+
+                <h3>Empty Query Behavior</h3>
+                <p>When the search query is empty (no text entered), the system returns top results ranked by <strong>traffic and distance only</strong>. The match score is set to 0, and the match weight is excluded from the final score calculation.</p>
+                <p style="color: #7f8c8d;"><em>This is useful for "show popular stations" or "show nearby stations" features.</em></p>
+
+                <h3>Feature Flags</h3>
+                <p><strong>Carrier-Specific Codes:</strong> When enabled, locations can be searched by carrier-specific identifiers (e.g., Deutsche Bahn's internal codes). This is useful for agents who need fast lookup but may confuse regular users.</p>
+            </div>
+
+            <!-- Schema Sub-section -->
+            <div id="schema" class="sub-section">
+                <h3>ElasticSearch Schema</h3>
+                <p>Updated schema for the new ranking mechanism:</p>
+                <pre><code id="schema-display"></code></pre>
+            </div>
+
+            <!-- Data Sub-section -->
+            <div id="data" class="sub-section">
+                <h3>Station Data (ES Format)</h3>
+                <input type="text" class="search-input" id="data-search" placeholder="Search stations...">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Code</th>
+                            <th>Name (Primary)</th>
+                            <th>Country</th>
+                            <th>Traffic Score</th>
+                            <th>View JSON</th>
+                        </tr>
+                    </thead>
+                    <tbody id="es-data-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- White Label Section -->
+        <div id="whitelabel" class="content-section">
+            <h1>White Label - Search Demo</h1>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Locale</label>
+                    <select id="search-locale">
+                        <option value="en">English (en)</option>
+                        <option value="de">German (de)</option>
+                        <option value="fr">French (fr)</option>
+                        <option value="es">Spanish (es)</option>
+                        <option value="it">Italian (it)</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>User Location (optional)</label>
+                    <select id="user-location">
+                        <option value="">-- No location --</option>
+                        <option value="52.5200,13.4050">Berlin</option>
+                        <option value="48.1351,11.5820">Munich</option>
+                        <option value="53.5511,9.9937">Hamburg</option>
+                        <option value="50.1109,8.6821">Frankfurt</option>
+                        <option value="50.9375,6.9603">Cologne</option>
+                        <option value="48.7758,9.1829">Stuttgart</option>
+                        <option value="51.2277,6.7735">Düsseldorf</option>
+                        <option value="51.5136,7.4653">Dortmund</option>
+                        <option value="51.4556,7.0116">Essen</option>
+                        <option value="51.3397,12.3731">Leipzig</option>
+                        <option value="51.5074,-0.1278">London</option>
+                        <option value="48.8566,2.3522">Paris</option>
+                        <option value="52.3676,4.9041">Amsterdam</option>
+                        <option value="50.8503,4.3517">Brussels</option>
+                        <option value="48.2082,16.3738">Vienna</option>
+                        <option value="47.3769,8.5417">Zurich</option>
+                        <option value="50.0755,14.4378">Prague</option>
+                        <option value="55.6761,12.5683">Copenhagen</option>
+                        <option value="45.4642,9.1900">Milan</option>
+                        <option value="41.3851,2.1734">Barcelona</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label>From</label>
+                    <div class="autocomplete-wrapper">
+                        <input type="text" id="search-from" class="search-input" placeholder="Type to search...">
+                        <div id="autocomplete-from" class="autocomplete-dropdown" style="display: none;"></div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>To</label>
+                    <div class="autocomplete-wrapper">
+                        <input type="text" id="search-to" class="search-input" placeholder="Type to search...">
+                        <div id="autocomplete-to" class="autocomplete-dropdown" style="display: none;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <h3>Request/Response Log</h3>
+            <div class="log-container" id="log-container">
+                <p style="color: #7f8c8d;">No requests yet. Click on the search fields to start.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Station Modal -->
+    <div id="edit-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">Edit Station</div>
+            <form id="edit-form">
+                <input type="hidden" id="edit-station-id">
+
+                <div class="form-group">
+                    <label>Location Code</label>
+                    <input type="text" id="edit-code" required>
+                </div>
+
+                <div class="form-group">
+                    <label>Country Code</label>
+                    <input type="text" id="edit-country" maxlength="2" required>
+                </div>
+
+                <div class="form-group">
+                    <label>Latitude</label>
+                    <input type="number" id="edit-lat" step="0.0001" required>
+                </div>
+
+                <div class="form-group">
+                    <label>Longitude</label>
+                    <input type="number" id="edit-lng" step="0.0001" required>
+                </div>
+
+                <div class="form-group">
+                    <label>Bookings (monthly)</label>
+                    <input type="number" id="edit-bookings" min="0" required>
+                </div>
+
+                <div class="form-group">
+                    <label>Vacancies (monthly)</label>
+                    <input type="number" id="edit-vacancies" min="0" required>
+                </div>
+
+                <h3 style="margin-top: 20px;">Names</h3>
+                <div id="edit-names-container"></div>
+                <button type="button" class="btn btn-small" onclick="addNameRow()">+ Add Name</button>
+
+                <h3 style="margin-top: 20px;">Alternative Identifiers</h3>
+                <div id="edit-altids-container"></div>
+                <button type="button" class="btn btn-small" onclick="addAltIdRow()">+ Add Alternative ID</button>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeEditModal()">Cancel</button>
+                    <button type="submit" class="btn btn-success">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // ============================================
+        // DATA GENERATION
+        // ============================================
+
+        const VACANCY_TO_BOOKING_RATIO = 66.15;
+
+        const stations = generateStations();
+
+        function generateStations() {
+            const stations = [];
+
+            // German Hauptbahnhof stations (pop = population in thousands)
+            const germanCities = [
+                { name: 'Berlin', lat: 52.5200, lng: 13.4050, hauptbahnhof: true, kfz: 'B', pop: 3700 },
+                { name: 'Munich', lat: 48.1351, lng: 11.5820, hauptbahnhof: true, pop: 1560 },
+                { name: 'Hamburg', lat: 53.5511, lng: 9.9937, hauptbahnhof: true, pop: 1900 },
+                { name: 'Frankfurt', lat: 50.1109, lng: 8.6821, hauptbahnhof: true, pop: 790 },
+                { name: 'Cologne', lat: 50.9375, lng: 6.9603, hauptbahnhof: true, pop: 1080 },
+                { name: 'Stuttgart', lat: 48.7758, lng: 9.1829, hauptbahnhof: true, pop: 630 },
+                { name: 'Düsseldorf', lat: 51.2277, lng: 6.7735, hauptbahnhof: true, pop: 620 },
+                { name: 'Dortmund', lat: 51.5136, lng: 7.4653, hauptbahnhof: true, pop: 590 },
+                { name: 'Essen', lat: 51.4556, lng: 7.0116, hauptbahnhof: true, pop: 580 },
+                { name: 'Leipzig', lat: 51.3397, lng: 12.3731, hauptbahnhof: true, pop: 600 },
+                { name: 'Bremen', lat: 53.0793, lng: 8.8017, hauptbahnhof: true, pop: 570 },
+                { name: 'Dresden', lat: 51.0504, lng: 13.7373, hauptbahnhof: true, pop: 560 },
+                { name: 'Hanover', lat: 52.3759, lng: 9.7320, hauptbahnhof: true, pop: 540 },
+                { name: 'Nuremberg', lat: 49.4521, lng: 11.0767, hauptbahnhof: true, pop: 520 },
+                { name: 'Duisburg', lat: 51.4344, lng: 6.7623, hauptbahnhof: true, pop: 500 },
+                { name: 'Bochum', lat: 51.4818, lng: 7.2162, hauptbahnhof: true, pop: 365 },
+                { name: 'Wuppertal', lat: 51.2562, lng: 7.1508, hauptbahnhof: true, pop: 360 },
+                { name: 'Bielefeld', lat: 52.0302, lng: 8.5325, hauptbahnhof: true, pop: 335 },
+                { name: 'Bonn', lat: 50.7374, lng: 7.0982, hauptbahnhof: true, pop: 330 },
+                { name: 'Münster', lat: 51.9607, lng: 7.6261, hauptbahnhof: true, pop: 315 },
+                { name: 'Karlsruhe', lat: 49.0069, lng: 8.4037, hauptbahnhof: true, pop: 310 },
+                { name: 'Mannheim', lat: 49.4875, lng: 8.4660, hauptbahnhof: true, pop: 310 },
+                { name: 'Augsburg', lat: 48.3705, lng: 10.8978, hauptbahnhof: true, pop: 300 },
+                { name: 'Wiesbaden', lat: 50.0782, lng: 8.2400, hauptbahnhof: true, pop: 290 },
+                { name: 'Gelsenkirchen', lat: 51.5175, lng: 7.0857, hauptbahnhof: true, pop: 260 },
+                { name: 'Mönchengladbach', lat: 51.1805, lng: 6.4428, hauptbahnhof: true, pop: 260 },
+                { name: 'Braunschweig', lat: 52.2689, lng: 10.5268, hauptbahnhof: true, pop: 250 },
+                { name: 'Kiel', lat: 54.3233, lng: 10.1228, hauptbahnhof: true, pop: 250 },
+                { name: 'Aachen', lat: 50.7753, lng: 6.0839, hauptbahnhof: true, pop: 250 },
+                { name: 'Halle', lat: 51.4969, lng: 11.9688, hauptbahnhof: true, pop: 240 },
+                { name: 'Magdeburg', lat: 52.1205, lng: 11.6276, hauptbahnhof: true, pop: 240 },
+                { name: 'Freiburg', lat: 47.9990, lng: 7.8421, hauptbahnhof: true, pop: 230 },
+                { name: 'Krefeld', lat: 51.3388, lng: 6.5853, hauptbahnhof: true, pop: 230 },
+                { name: 'Lübeck', lat: 53.8655, lng: 10.6866, hauptbahnhof: true, pop: 220 },
+                { name: 'Erfurt', lat: 50.9848, lng: 11.0299, hauptbahnhof: true, pop: 215 },
+                { name: 'Mainz', lat: 50.0013, lng: 8.2711, hauptbahnhof: true, pop: 220 },
+                { name: 'Rostock', lat: 54.0924, lng: 12.0991, hauptbahnhof: true, pop: 210 },
+                { name: 'Kassel', lat: 51.3127, lng: 9.4797, hauptbahnhof: true, pop: 200 },
+                { name: 'Hagen', lat: 51.3671, lng: 7.4632, hauptbahnhof: true, kfz: 'HA', pop: 190 },
+                { name: 'Hamm', lat: 51.6773, lng: 7.8148, hauptbahnhof: true, pop: 180 },
+                { name: 'Saarbrücken', lat: 49.2401, lng: 6.9969, hauptbahnhof: true, pop: 180 },
+                { name: 'Mülheim', lat: 51.4272, lng: 6.8826, hauptbahnhof: true, pop: 170 },
+                { name: 'Potsdam', lat: 52.3906, lng: 13.0645, hauptbahnhof: true, pop: 185 },
+                { name: 'Ludwigshafen', lat: 49.4811, lng: 8.4353, hauptbahnhof: true, pop: 170 },
+                { name: 'Oldenburg', lat: 53.1435, lng: 8.2146, hauptbahnhof: true, pop: 170 },
+                { name: 'Leverkusen', lat: 51.0459, lng: 6.9864, hauptbahnhof: true, pop: 165 },
+                { name: 'Osnabrück', lat: 52.2799, lng: 8.0472, hauptbahnhof: true, pop: 165 },
+                { name: 'Solingen', lat: 51.1652, lng: 7.0674, hauptbahnhof: true, pop: 160 },
+                { name: 'Heidelberg', lat: 49.3988, lng: 8.6724, hauptbahnhof: true, pop: 160 },
+                { name: 'Herne', lat: 51.5386, lng: 7.2253, hauptbahnhof: true, pop: 157 },
+                { name: 'Neuss', lat: 51.2048, lng: 6.6886, hauptbahnhof: true, pop: 155 },
+            ];
+
+            let id = 1;
+
+            // Add German stations with realistic bookings/vacancies ratio
+            germanCities.forEach((city, idx) => {
+                // Generate bookings based on population (pop is in thousands)
+                // Formula: (population / 1000) * 2.5 * random variance (±25%)
+                const baseBookings = (city.pop / 1000) * 2500;
+                const variance = 0.75 + Math.random() * 0.5; // 0.75 to 1.25
+                const bookings = Math.floor(baseBookings * variance);
+                // Calculate vacancies based on ratio with variance (±20%)
+                const vacancyVariance = 0.8 + Math.random() * 0.4; // 0.8 to 1.2
+                const vacancies = Math.floor(bookings * VACANCY_TO_BOOKING_RATIO * vacancyVariance);
+
+                const altIds = [];
+
+                // Add KFZ code if specified
+                if (city.kfz) {
+                    altIds.push({
+                        value: city.kfz,
+                        source: 'Carrier',
+                        type: 'code'
+                    });
+                }
+
+                // Some stations get DT codes (but not cities with airports that use the same IATA code)
+                const citiesWithAirports = ['Berlin', 'Munich', 'Hamburg', 'Frankfurt', 'Düsseldorf', 'Cologne', 'Stuttgart'];
+                if (idx % 5 === 0 && !citiesWithAirports.includes(city.name)) {
+                    altIds.push({
+                        value: city.name.substring(0, 3).toUpperCase(),
+                        source: 'DT',
+                        type: 'code'
+                    });
+                }
+
+                // Some get aliases
+                if (idx % 7 === 0 && city.hauptbahnhof) {
+                    altIds.push({
+                        value: `${city.name} Hbf`,
+                        source: 'DT',
+                        type: 'alias'
+                    });
+                }
+
+                stations.push({
+                    id: id++,
+                    code: `DE${city.name.substring(0, 3).toUpperCase()}${id}`,
+                    country: 'DE',
+                    lat: city.lat,
+                    lng: city.lng,
+                    bookings,
+                    vacancies,
+                    names: [
+                        { locale: 'en', name: city.hauptbahnhof ? `${city.name} Central Station` : `${city.name} Station` },
+                        { locale: 'de', name: city.hauptbahnhof ? `${city.name} Hauptbahnhof` : `${city.name} Bahnhof` }
+                    ],
+                    alternativeIds: altIds
+                });
+            });
+
+            // Add airport stations (airports typically have higher traffic than train stations)
+            const airports = [
+                { city: 'Frankfurt', iata: 'FRA', lat: 50.0379, lng: 8.5622, pop: 790 },
+                { city: 'Munich', iata: 'MUC', lat: 48.3538, lng: 11.7750, pop: 1560 },
+                { city: 'Berlin', iata: 'BER', lat: 52.3667, lng: 13.5033, pop: 3700 },
+                { city: 'Hamburg', iata: 'HAM', lat: 53.6304, lng: 10.0067, pop: 1900 },
+                { city: 'Düsseldorf', iata: 'DUS', lat: 51.2895, lng: 6.7668, pop: 620 },
+                { city: 'Cologne', iata: 'CGN', lat: 50.8659, lng: 7.1427, pop: 1080 },
+                { city: 'Stuttgart', iata: 'STR', lat: 48.6899, lng: 9.2219, pop: 630 },
+            ];
+
+            airports.forEach(airport => {
+                // Airports get 1.3x traffic multiplier compared to train stations
+                const baseBookings = (airport.pop / 1000) * 2500 * 1.3;
+                const variance = 0.75 + Math.random() * 0.5;
+                const bookings = Math.floor(baseBookings * variance);
+                const vacancyVariance = 0.8 + Math.random() * 0.4;
+                const vacancies = Math.floor(bookings * VACANCY_TO_BOOKING_RATIO * vacancyVariance);
+
+                stations.push({
+                    id: id++,
+                    code: `DE${airport.iata}`,
+                    country: 'DE',
+                    lat: airport.lat,
+                    lng: airport.lng,
+                    bookings,
+                    vacancies,
+                    names: [
+                        { locale: 'en', name: `${airport.city} Airport` },
+                        { locale: 'de', name: `Flughafen ${airport.city}` }
+                    ],
+                    alternativeIds: [
+                        { value: airport.iata, source: 'DT', type: 'code' }
+                    ]
+                });
+            });
+
+            // Add international stations for comparison
+            const international = [
+                { name: 'London', country: 'GB', lat: 51.5074, lng: -0.1278, pop: 9000 },
+                { name: 'Paris', country: 'FR', lat: 48.8566, lng: 2.3522, pop: 2160 },
+                { name: 'Amsterdam', country: 'NL', lat: 52.3676, lng: 4.9041, pop: 870 },
+                { name: 'Brussels', country: 'BE', lat: 50.8503, lng: 4.3517, pop: 1200 },
+                { name: 'Vienna', country: 'AT', lat: 48.2082, lng: 16.3738, pop: 1900 },
+                { name: 'Zurich', country: 'CH', lat: 47.3769, lng: 8.5417, pop: 420 },
+                { name: 'Prague', country: 'CZ', lat: 50.0755, lng: 14.4378, pop: 1300 },
+                { name: 'Copenhagen', country: 'DK', lat: 55.6761, lng: 12.5683, pop: 640 },
+                { name: 'Milan', country: 'IT', lat: 45.4642, lng: 9.1900, pop: 1370 },
+                { name: 'Barcelona', country: 'ES', lat: 41.3851, lng: 2.1734, pop: 1630 },
+            ];
+
+            international.forEach(city => {
+                // International stations use same formula as German stations
+                const baseBookings = (city.pop / 1000) * 2500;
+                const variance = 0.75 + Math.random() * 0.5;
+                const bookings = Math.floor(baseBookings * variance);
+                const vacancyVariance = 0.8 + Math.random() * 0.4;
+                const vacancies = Math.floor(bookings * VACANCY_TO_BOOKING_RATIO * vacancyVariance);
+
+                stations.push({
+                    id: id++,
+                    code: `${city.country}${city.name.substring(0, 3).toUpperCase()}`,
+                    country: city.country,
+                    lat: city.lat,
+                    lng: city.lng,
+                    bookings,
+                    vacancies,
+                    names: [
+                        { locale: 'en', name: `${city.name} Central Station` },
+                        { locale: 'de', name: `${city.name} Hauptbahnhof` }
+                    ],
+                    alternativeIds: []
+                });
+            });
+
+            // Add London Stansted for the "ba" example
+            // Stansted serves London area, so use proportional traffic (smaller than main airports)
+            const stanstedBaseBookings = (9000 / 1000) * 2500 * 0.8; // 80% of London's normal rate
+            const stanstedVariance = 0.75 + Math.random() * 0.5;
+            const stanstedBookings = Math.floor(stanstedBaseBookings * stanstedVariance);
+            const stanstedVacancyVariance = 0.8 + Math.random() * 0.4;
+
+            stations.push({
+                id: id++,
+                code: 'GBLONST',
+                country: 'GB',
+                lat: 51.8860,
+                lng: 0.2389,
+                bookings: stanstedBookings,
+                vacancies: Math.floor(stanstedBookings * VACANCY_TO_BOOKING_RATIO * stanstedVacancyVariance),
+                names: [
+                    { locale: 'en', name: 'London Stansted Airport' },
+                    { locale: 'de', name: 'Flughafen London Stansted' },
+                    { locale: 'id', name: 'Bandara Stansted' }
+                ],
+                alternativeIds: [
+                    { value: 'STN', source: 'DT', type: 'code' }
+                ]
+            });
+
+            return stations;
+        }
+
+        // ============================================
+        // NAVIGATION
+        // ============================================
+
+        document.querySelectorAll('.nav-link').forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                const section = link.dataset.section;
+
+                // Update active nav
+                document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+                link.classList.add('active');
+
+                // Update active section
+                document.querySelectorAll('.content-section').forEach(s => s.classList.remove('active'));
+                document.getElementById(section).classList.add('active');
+            });
+        });
+
+        // Sub-navigation for Suggestion section
+        document.querySelectorAll('.sub-nav-link').forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                const subsection = link.dataset.subsection;
+
+                // Update active sub-nav
+                document.querySelectorAll('.sub-nav-link').forEach(l => l.classList.remove('active'));
+                link.classList.add('active');
+
+                // Update active sub-section
+                document.querySelectorAll('.sub-section').forEach(s => s.classList.remove('active'));
+                document.getElementById(subsection).classList.add('active');
+            });
+        });
+
+        // ============================================
+        // CONTENT SECTION
+        // ============================================
+
+        function renderStationsTable() {
+            const tbody = document.getElementById('stations-tbody');
+            tbody.innerHTML = '';
+
+            stations.forEach(station => {
+                const tr = document.createElement('tr');
+
+                const names = station.names.map(n => `${n.name} (${n.locale})`).join(', ');
+                const altIds = station.alternativeIds.length > 0
+                    ? `<span class="expandable" onclick="toggleAltIds(${station.id})">View (${station.alternativeIds.length})</span>
+                       <div id="altids-${station.id}" style="display:none;" class="expanded-content">${
+                           station.alternativeIds.map(aid =>
+                               `<span class="badge badge-${aid.type}">${aid.type}</span>
+                                <span class="badge badge-${aid.source.toLowerCase()}">${aid.source}</span>
+                                ${aid.value}`
+                           ).join('<br>')
+                       }</div>`
+                    : '-';
+
+                tr.innerHTML = `
+                    <td><code>${station.code}</code></td>
+                    <td>${names}</td>
+                    <td>${station.country}</td>
+                    <td>${station.lat.toFixed(4)}, ${station.lng.toFixed(4)}</td>
+                    <td>${station.bookings.toLocaleString()}</td>
+                    <td>${station.vacancies.toLocaleString()}</td>
+                    <td>${altIds}</td>
+                    <td><button class="btn btn-small" onclick="openEditModal(${station.id})">Edit</button></td>
+                `;
+
+                tbody.appendChild(tr);
+            });
+        }
+
+        window.toggleAltIds = function(id) {
+            const el = document.getElementById(`altids-${id}`);
+            el.style.display = el.style.display === 'none' ? 'block' : 'none';
+        };
+
+        // Search filter
+        document.getElementById('content-search').addEventListener('input', (e) => {
+            const query = e.target.value.toLowerCase();
+            const rows = document.querySelectorAll('#stations-tbody tr');
+
+            rows.forEach(row => {
+                const text = row.textContent.toLowerCase();
+                row.style.display = text.includes(query) ? '' : 'none';
+            });
+        });
+
+        // ============================================
+        // EDIT STATION MODAL
+        // ============================================
+
+        window.openEditModal = function(stationId) {
+            const station = stations.find(s => s.id === stationId);
+            if (!station) return;
+
+            document.getElementById('edit-station-id').value = station.id;
+            document.getElementById('edit-code').value = station.code;
+            document.getElementById('edit-country').value = station.country;
+            document.getElementById('edit-lat').value = station.lat;
+            document.getElementById('edit-lng').value = station.lng;
+            document.getElementById('edit-bookings').value = station.bookings;
+            document.getElementById('edit-vacancies').value = station.vacancies;
+
+            // Render names
+            const namesContainer = document.getElementById('edit-names-container');
+            namesContainer.innerHTML = '';
+            station.names.forEach((name, idx) => {
+                const row = document.createElement('div');
+                row.style.display = 'flex';
+                row.style.gap = '10px';
+                row.style.marginBottom = '10px';
+                row.innerHTML = `
+                    <div class="form-group" style="flex: 0 0 100px; margin-bottom: 0;">
+                        <input type="text" placeholder="Locale (e.g., en)" value="${name.locale}"
+                               id="edit-name-locale-${idx}" style="width: 100%;">
+                    </div>
+                    <div class="form-group" style="flex: 1; margin-bottom: 0;">
+                        <input type="text" placeholder="Name" value="${name.name}"
+                               id="edit-name-value-${idx}">
+                    </div>
+                    <div style="flex: 0 0 40px; display: flex; align-items: flex-start;">
+                        <button type="button" class="btn btn-small btn-danger" onclick="this.parentElement.parentElement.remove()" style="padding: 5px 10px;">×</button>
+                    </div>
+                `;
+                namesContainer.appendChild(row);
+            });
+
+            // Render alternative IDs
+            const altIdsContainer = document.getElementById('edit-altids-container');
+            altIdsContainer.innerHTML = '';
+            station.alternativeIds.forEach((aid, idx) => {
+                const row = document.createElement('div');
+                row.style.display = 'flex';
+                row.style.gap = '10px';
+                row.style.marginBottom = '10px';
+                row.innerHTML = `
+                    <div class="form-group">
+                        <select id="edit-aid-type-${idx}">
+                            <option value="code" ${aid.type === 'code' ? 'selected' : ''}>Code</option>
+                            <option value="alias" ${aid.type === 'alias' ? 'selected' : ''}>Alias</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <select id="edit-aid-source-${idx}">
+                            <option value="DT" ${aid.source === 'DT' ? 'selected' : ''}>DT</option>
+                            <option value="Carrier" ${aid.source === 'Carrier' ? 'selected' : ''}>Carrier</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <input type="text" placeholder="Value" value="${aid.value}"
+                               id="edit-aid-value-${idx}">
+                    </div>
+                    <div class="form-group" style="width: 50px;">
+                        <button type="button" class="btn btn-small btn-danger" onclick="this.parentElement.parentElement.remove()">×</button>
+                    </div>
+                `;
+                altIdsContainer.appendChild(row);
+            });
+
+            document.getElementById('edit-modal').classList.add('active');
+        };
+
+        window.closeEditModal = function() {
+            document.getElementById('edit-modal').classList.remove('active');
+        };
+
+        window.addNameRow = function() {
+            const container = document.getElementById('edit-names-container');
+            const idx = container.children.length;
+
+            const row = document.createElement('div');
+            row.style.display = 'flex';
+            row.style.gap = '10px';
+            row.style.marginBottom = '10px';
+            row.innerHTML = `
+                <div class="form-group">
+                    <input type="text" placeholder="Locale (e.g., en)" value=""
+                           id="edit-name-locale-${idx}" style="width: 100px;">
+                </div>
+                <div class="form-group">
+                    <input type="text" placeholder="Name" value=""
+                           id="edit-name-value-${idx}">
+                </div>
+                <div class="form-group" style="width: 50px;">
+                    <button type="button" class="btn btn-small btn-danger" onclick="this.parentElement.parentElement.remove()">×</button>
+                </div>
+            `;
+            container.appendChild(row);
+        };
+
+        window.addAltIdRow = function() {
+            const container = document.getElementById('edit-altids-container');
+            const idx = container.children.length;
+
+            const row = document.createElement('div');
+            row.style.display = 'flex';
+            row.style.gap = '10px';
+            row.style.marginBottom = '10px';
+            row.innerHTML = `
+                <div class="form-group">
+                    <select id="edit-aid-type-${idx}">
+                        <option value="code">Code</option>
+                        <option value="alias">Alias</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <select id="edit-aid-source-${idx}">
+                        <option value="DT">DT</option>
+                        <option value="Carrier">Carrier</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <input type="text" placeholder="Value" value=""
+                           id="edit-aid-value-${idx}">
+                </div>
+                <div class="form-group" style="width: 50px;">
+                    <button type="button" class="btn btn-small btn-danger" onclick="this.parentElement.parentElement.remove()">×</button>
+                </div>
+            `;
+            container.appendChild(row);
+        };
+
+        document.getElementById('edit-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+
+            const stationId = parseInt(document.getElementById('edit-station-id').value);
+            const station = stations.find(s => s.id === stationId);
+            if (!station) return;
+
+            // Update basic fields
+            station.code = document.getElementById('edit-code').value;
+            station.country = document.getElementById('edit-country').value;
+            station.lat = parseFloat(document.getElementById('edit-lat').value);
+            station.lng = parseFloat(document.getElementById('edit-lng').value);
+            station.bookings = parseInt(document.getElementById('edit-bookings').value);
+            station.vacancies = parseInt(document.getElementById('edit-vacancies').value);
+
+            // Update names
+            station.names = [];
+            let nameIdx = 0;
+            while (document.getElementById(`edit-name-locale-${nameIdx}`)) {
+                const locale = document.getElementById(`edit-name-locale-${nameIdx}`).value;
+                const name = document.getElementById(`edit-name-value-${nameIdx}`).value;
+                if (locale && name) {
+                    station.names.push({ locale, name });
+                }
+                nameIdx++;
+            }
+
+            // Update alternative IDs
+            station.alternativeIds = [];
+            let aidIdx = 0;
+            while (document.getElementById(`edit-aid-type-${aidIdx}`)) {
+                const type = document.getElementById(`edit-aid-type-${aidIdx}`).value;
+                const source = document.getElementById(`edit-aid-source-${aidIdx}`).value;
+                const value = document.getElementById(`edit-aid-value-${aidIdx}`).value;
+                if (value) {
+                    station.alternativeIds.push({ type, source, value });
+                }
+                aidIdx++;
+            }
+
+            // Re-render tables
+            renderStationsTable();
+            renderESDataTable();
+
+            // Close modal
+            closeEditModal();
+        });
+
+        renderStationsTable();
+
+        // ============================================
+        // SUGGESTION SCHEMA SECTION
+        // ============================================
+
+        const updatedSchema = {
+            "dynamic_templates": [
+                {
+                    "names_template": {
+                        "path_match": "names.*",
+                        "mapping": {
+                            "type": "text",
+                            "analyzer": "autocomplete",
+                            "search_analyzer": "autocomplete_search"
+                        }
+                    }
+                },
+                {
+                    "aliases_template": {
+                        "path_match": "aliases.*",
+                        "mapping": {
+                            "type": "text",
+                            "analyzer": "autocomplete",
+                            "search_analyzer": "autocomplete_search"
+                        }
+                    }
+                },
+                {
+                    "codes_template": {
+                        "path_match": "codes.*",
+                        "mapping": {
+                            "type": "keyword"
+                        }
+                    }
+                }
+            ],
+            "properties": {
+                "location": {
+                    "properties": {
+                        "code": { "type": "keyword" },
+                        "country_code": { "type": "keyword" },
+                        "type": { "type": "keyword" }
+                    }
+                },
+                "names": {
+                    "type": "object",
+                    "properties": {}
+                },
+                "aliases": {
+                    "type": "object",
+                    "properties": {}
+                },
+                "codes": {
+                    "type": "object",
+                    "properties": {
+                        "dt": { "type": "keyword" },
+                        "carrier": { "type": "keyword" }
+                    }
+                },
+                "coordinates": {
+                    "type": "geo_point"
+                },
+                "traffic_score": {
+                    "type": "float",
+                    "description": "Normalized traffic score (0-1) based on bookings and vacancies"
+                },
+                "score": { "type": "float" }
+            }
+        };
+
+        document.getElementById('schema-display').textContent = JSON.stringify(updatedSchema, null, 2);
+
+        // ============================================
+        // SUGGESTION SETTINGS
+        // ============================================
+
+        const settings = {
+            weights: {
+                level: 0.5,
+                traffic: 0.2,
+                distance: 0.3
+            },
+            levelScores: {
+                0: 1.0,
+                1: 0.5,
+                2: 0.4,
+                3: 0.25,
+                4: 0.2,
+                5: 0.15,
+                6: 0.1,
+                7: 0.05
+            },
+            trafficWeights: {
+                bookings: 0.9,
+                vacancies: 0.1
+            },
+            maxRadius: 1000,
+            carrierCodeFlag: false
+        };
+
+        function updateWeights() {
+            settings.weights.level = parseFloat(document.getElementById('weight-level').value);
+            settings.weights.traffic = parseFloat(document.getElementById('weight-traffic').value);
+            settings.weights.distance = parseFloat(document.getElementById('weight-distance').value);
+
+            document.getElementById('weight-level-value').textContent = settings.weights.level.toFixed(2);
+            document.getElementById('weight-traffic-value').textContent = settings.weights.traffic.toFixed(2);
+            document.getElementById('weight-distance-value').textContent = settings.weights.distance.toFixed(2);
+
+            const total = settings.weights.level + settings.weights.traffic + settings.weights.distance;
+            document.getElementById('total-weight').textContent = total.toFixed(2);
+
+            // Color code based on whether sum is 1.0
+            const totalEl = document.getElementById('total-weight');
+            if (Math.abs(total - 1.0) < 0.01) {
+                totalEl.style.color = '#27ae60';
+            } else {
+                totalEl.style.color = '#e74c3c';
+            }
+        }
+
+        document.getElementById('weight-level').addEventListener('input', updateWeights);
+        document.getElementById('weight-traffic').addEventListener('input', updateWeights);
+        document.getElementById('weight-distance').addEventListener('input', updateWeights);
+
+        function updateLevelScores() {
+            for (let i = 0; i < 8; i++) {
+                const value = parseFloat(document.getElementById(`level-score-${i}`).value);
+                settings.levelScores[i] = value;
+                document.getElementById(`level-score-${i}-value`).textContent = value.toFixed(2);
+            }
+        }
+
+        // Add event listeners for all level score sliders
+        for (let i = 0; i < 8; i++) {
+            document.getElementById(`level-score-${i}`).addEventListener('input', updateLevelScores);
+        }
+
+        function updateTrafficWeights(event) {
+            // If no event (initialization), just update displays
+            if (!event) {
+                settings.trafficWeights.bookings = parseFloat(document.getElementById('traffic-bookings-weight').value);
+                settings.trafficWeights.vacancies = parseFloat(document.getElementById('traffic-vacancies-weight').value);
+
+                document.getElementById('traffic-bookings-value').textContent = settings.trafficWeights.bookings.toFixed(2);
+                document.getElementById('traffic-vacancies-value').textContent = settings.trafficWeights.vacancies.toFixed(2);
+                document.getElementById('formula-bookings').textContent = settings.trafficWeights.bookings.toFixed(2);
+                document.getElementById('formula-vacancies').textContent = settings.trafficWeights.vacancies.toFixed(2);
+                return;
+            }
+
+            // Determine which slider was changed
+            const changedSlider = event.target.id;
+
+            if (changedSlider === 'traffic-bookings-weight') {
+                // User changed bookings, auto-adjust vacancies
+                const bookings = parseFloat(document.getElementById('traffic-bookings-weight').value);
+                const vacancies = 1.0 - bookings;
+
+                settings.trafficWeights.bookings = bookings;
+                settings.trafficWeights.vacancies = vacancies;
+
+                // Update the vacancies slider
+                document.getElementById('traffic-vacancies-weight').value = vacancies;
+                document.getElementById('traffic-vacancies-value').textContent = vacancies.toFixed(2);
+                document.getElementById('traffic-bookings-value').textContent = bookings.toFixed(2);
+            } else if (changedSlider === 'traffic-vacancies-weight') {
+                // User changed vacancies, auto-adjust bookings
+                const vacancies = parseFloat(document.getElementById('traffic-vacancies-weight').value);
+                const bookings = 1.0 - vacancies;
+
+                settings.trafficWeights.bookings = bookings;
+                settings.trafficWeights.vacancies = vacancies;
+
+                // Update the bookings slider
+                document.getElementById('traffic-bookings-weight').value = bookings;
+                document.getElementById('traffic-bookings-value').textContent = bookings.toFixed(2);
+                document.getElementById('traffic-vacancies-value').textContent = vacancies.toFixed(2);
+            }
+
+            // Update formula display
+            document.getElementById('formula-bookings').textContent = settings.trafficWeights.bookings.toFixed(2);
+            document.getElementById('formula-vacancies').textContent = settings.trafficWeights.vacancies.toFixed(2);
+        }
+
+        document.getElementById('traffic-bookings-weight').addEventListener('input', updateTrafficWeights);
+        document.getElementById('traffic-vacancies-weight').addEventListener('input', updateTrafficWeights);
+
+        function updateMaxRadius() {
+            settings.maxRadius = parseInt(document.getElementById('max-radius').value);
+            document.getElementById('max-radius-value').textContent = settings.maxRadius + ' km';
+        }
+
+        document.getElementById('max-radius').addEventListener('input', updateMaxRadius);
+
+        document.getElementById('carrier-code-flag').addEventListener('change', (e) => {
+            settings.carrierCodeFlag = e.target.checked;
+        });
+
+        updateWeights();
+        updateLevelScores();
+        updateTrafficWeights();
+        updateMaxRadius();
+
+        // Expand/Collapse functionality for test expandable box
+        document.querySelectorAll('.score-header').forEach(header => {
+            header.addEventListener('click', function() {
+                const scoreType = this.getAttribute('data-score');
+                const body = document.getElementById(`${scoreType}-score-body`);
+                const icon = this.querySelector('.score-expand-icon');
+
+                if (!body) return;
+
+                if (body.classList.contains('expanded')) {
+                    // Collapse
+                    body.classList.remove('expanded');
+                    this.classList.add('collapsed');
+                    this.classList.remove('expanded');
+                    icon.textContent = '▼';
+                } else {
+                    // Expand
+                    body.classList.add('expanded');
+                    this.classList.remove('collapsed');
+                    this.classList.add('expanded');
+                    icon.textContent = '▲';
+                }
+            });
+        });
+
+        // ============================================
+        // SUGGESTION DATA SECTION
+        // ============================================
+
+        function calculateTrafficScore(station) {
+            const raw = (station.bookings * settings.trafficWeights.bookings) + (station.vacancies * settings.trafficWeights.vacancies);
+            const maxRaw = Math.max(...stations.map(s => (s.bookings * settings.trafficWeights.bookings) + (s.vacancies * settings.trafficWeights.vacancies)));
+            return raw / maxRaw;
+        }
+
+        function stationToESFormat(station) {
+            const trafficScore = calculateTrafficScore(station);
+
+            const esDoc = {
+                location: {
+                    code: station.code,
+                    country_code: station.country,
+                    type: 'station'
+                },
+                names: {},
+                aliases: {},
+                codes: {
+                    dt: [],
+                    carrier: []
+                },
+                coordinates: {
+                    lat: station.lat,
+                    lon: station.lng
+                },
+                traffic_score: trafficScore,
+                traffic_raw: {
+                    bookings: station.bookings,
+                    vacancies: station.vacancies
+                }
+            };
+
+            // Add names
+            station.names.forEach(n => {
+                esDoc.names[n.locale] = n.name;
+            });
+
+            // Add alternative identifiers
+            station.alternativeIds.forEach(aid => {
+                if (aid.type === 'code') {
+                    if (aid.source === 'DT') {
+                        esDoc.codes.dt.push(aid.value);
+                    } else if (aid.source === 'Carrier') {
+                        esDoc.codes.carrier.push(aid.value);
+                    }
+                } else if (aid.type === 'alias') {
+                    if (!esDoc.aliases.agnostic) {
+                        esDoc.aliases.agnostic = [];
+                    }
+                    esDoc.aliases.agnostic.push(aid.value);
+                }
+            });
+
+            return esDoc;
+        }
+
+        function renderESDataTable() {
+            const tbody = document.getElementById('es-data-tbody');
+            tbody.innerHTML = '';
+
+            stations.forEach(station => {
+                const esDoc = stationToESFormat(station);
+                const tr = document.createElement('tr');
+
+                tr.innerHTML = `
+                    <td><code>${station.code}</code></td>
+                    <td>${station.names[0].name}</td>
+                    <td>${station.country}</td>
+                    <td>${esDoc.traffic_score.toFixed(3)}</td>
+                    <td><span class="expandable" onclick="toggleESDoc(${station.id})">View JSON</span>
+                        <div id="esdoc-${station.id}" style="display:none;" class="expanded-content">
+                            <pre style="font-size: 10px; margin: 0;">${JSON.stringify(esDoc, null, 2)}</pre>
+                        </div>
+                    </td>
+                `;
+
+                tbody.appendChild(tr);
+            });
+        }
+
+        window.toggleESDoc = function(id) {
+            const el = document.getElementById(`esdoc-${id}`);
+            el.style.display = el.style.display === 'none' ? 'block' : 'none';
+        };
+
+        document.getElementById('data-search').addEventListener('input', (e) => {
+            const query = e.target.value.toLowerCase();
+            const rows = document.querySelectorAll('#es-data-tbody tr');
+
+            rows.forEach(row => {
+                const text = row.textContent.toLowerCase();
+                row.style.display = text.includes(query) ? '' : 'none';
+            });
+        });
+
+        renderESDataTable();
+
+        // ============================================
+        // WHITE LABEL SEARCH - SEARCH LOGIC
+        // ============================================
+
+        // LEVEL_SCORES now references settings.levelScores for dynamic adjustment
+        // Kept as function for backwards compatibility
+        function getLevelScore(level) {
+            return settings.levelScores[level];
+        }
+
+        function calculateDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371; // Earth's radius in km
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                    Math.sin(dLon/2) * Math.sin(dLon/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            return R * c;
+        }
+
+        function matchString(query, text) {
+            if (!text) return null;
+
+            query = query.toLowerCase();
+            text = text.toLowerCase();
+
+            // Exact match
+            if (query === text) return 'exact';
+
+            // Split into words
+            const words = text.split(/\s+/);
+
+            // First word prefix
+            if (words[0].startsWith(query)) return 'first_word_prefix';
+
+            // Intermediate word prefix
+            for (let i = 1; i < words.length; i++) {
+                if (words[i].startsWith(query)) return 'intermediate_word_prefix';
+            }
+
+            // Substring in middle of word
+            if (text.includes(query)) return 'substring';
+
+            return null;
+        }
+
+        function searchLocations(query, locale, userLat, userLng) {
+            const results = [];
+
+            // Handle empty query - return top results by traffic/distance only
+            const isEmptyQuery = !query || query.trim() === '';
+
+            stations.forEach(station => {
+                let bestMatch = null;
+                let bestLevel = 999;
+                let matchedIdentifier = null;
+                let matchedType = null;
+                let matchedLocale = null;
+
+                // Check codes
+                const allCodes = [];
+                station.alternativeIds.forEach(aid => {
+                    if (aid.type === 'code') {
+                        if (aid.source === 'DT') {
+                            allCodes.push({ value: aid.value, source: 'DT' });
+                        } else if (aid.source === 'Carrier' && settings.carrierCodeFlag) {
+                            allCodes.push({ value: aid.value, source: 'Carrier' });
+                        }
+                    }
+                });
+
+                allCodes.forEach(code => {
+                    const match = matchString(query, code.value);
+                    if (match) {
+                        let level = null;
+                        if (match === 'exact') level = 0;
+                        else if (match === 'first_word_prefix') level = 1;
+                        else if (match === 'intermediate_word_prefix') level = 2;
+                        else if (match === 'substring') level = 6;
+
+                        if (level !== null && level < bestLevel) {
+                            bestLevel = level;
+                            matchedIdentifier = code.value;
+                            matchedType = 'code';
+                            matchedLocale = '-';
+                            bestMatch = match;
+                        }
+                    }
+                });
+
+                // Check aliases
+                station.alternativeIds.forEach(aid => {
+                    if (aid.type === 'alias') {
+                        const match = matchString(query, aid.value);
+                        if (match) {
+                            let level = null;
+                            if (match === 'exact') level = 0;
+                            else if (match === 'first_word_prefix') level = 1;
+                            else if (match === 'intermediate_word_prefix') level = 2;
+                            else if (match === 'substring') level = 6;
+
+                            if (level !== null && level < bestLevel) {
+                                bestLevel = level;
+                                matchedIdentifier = aid.value;
+                                matchedType = 'alias';
+                                matchedLocale = '-';
+                                bestMatch = match;
+                            }
+                        }
+                    }
+                });
+
+                // Check names
+                station.names.forEach(name => {
+                    const match = matchString(query, name.name);
+                    if (match) {
+                        const isUserLocale = name.locale === locale;
+                        let level = null;
+
+                        if (match === 'exact') {
+                            level = isUserLocale ? 0 : 3;
+                        } else if (match === 'first_word_prefix') {
+                            level = isUserLocale ? 1 : 4;
+                        } else if (match === 'intermediate_word_prefix') {
+                            level = isUserLocale ? 2 : 5;
+                        } else if (match === 'substring') {
+                            level = isUserLocale ? 6 : 7;
+                        }
+
+                        if (level !== null && level < bestLevel) {
+                            bestLevel = level;
+                            matchedIdentifier = name.name;
+                            matchedType = 'name';
+                            matchedLocale = name.locale;
+                            bestMatch = match;
+                        }
+                    }
+                });
+
+                // For empty queries, include all stations (no matching required)
+                // For non-empty queries, only include if we found a match
+                if (isEmptyQuery || bestMatch) {
+                    let matchScore = 0;
+
+                    // If query is not empty, calculate match score
+                    if (!isEmptyQuery) {
+                        matchScore = getLevelScore(bestLevel);
+
+                        // Skip this result if the level score is 0 or very close to 0
+                        // This means the user explicitly wants to exclude this match type
+                        if (matchScore < 0.01) {
+                            return;
+                        }
+                    }
+
+                    const trafficScore = calculateTrafficScore(station);
+
+                    let distanceScore = 0;
+                    let distance = null;
+                    let hasDistance = false;
+                    if (userLat !== null && userLng !== null) {
+                        distance = calculateDistance(userLat, userLng, station.lat, station.lng);
+
+                        // Skip stations beyond max radius
+                        if (distance > settings.maxRadius) {
+                            return;
+                        }
+
+                        distanceScore = Math.max(0, 1 - (distance / settings.maxRadius));
+                        hasDistance = true;
+                    }
+
+                    // For empty queries, exclude match weight entirely
+                    let weightLevel = isEmptyQuery ? 0 : settings.weights.level;
+                    let weightTraffic = settings.weights.traffic;
+                    let weightDistance = hasDistance ? settings.weights.distance : 0;
+
+                    // Normalize weights to sum to 1.0
+                    const weightSum = weightLevel + weightTraffic + weightDistance;
+                    if (weightSum > 0) {
+                        weightLevel = weightLevel / weightSum;
+                        weightTraffic = weightTraffic / weightSum;
+                        weightDistance = weightDistance / weightSum;
+                    }
+
+                    const finalScore =
+                        (matchScore * weightLevel) +
+                        (trafficScore * weightTraffic) +
+                        (distanceScore * weightDistance);
+
+                    // Get display name in user's locale
+                    const displayName = station.names.find(n => n.locale === locale)?.name || station.names[0].name;
+
+                    results.push({
+                        station,
+                        displayName,
+                        matchedIdentifier: isEmptyQuery ? '-' : matchedIdentifier,
+                        matchedType: isEmptyQuery ? '-' : matchedType,
+                        matchedLocale: isEmptyQuery ? '-' : matchedLocale,
+                        matchType: isEmptyQuery ? 'none' : bestMatch,
+                        level: isEmptyQuery ? '-' : bestLevel,
+                        matchScore,
+                        trafficScore,
+                        distanceScore,
+                        distance,
+                        finalScore
+                    });
+                }
+            });
+
+            // Sort by final score descending
+            results.sort((a, b) => b.finalScore - a.finalScore);
+
+            return results.slice(0, 10);
+        }
+
+        // ============================================
+        // WHITE LABEL SEARCH - UI
+        // ============================================
+
+        let requestLog = [];
+
+        function performSearch(inputField, dropdownId) {
+            const query = document.getElementById(inputField).value;
+            const locale = document.getElementById('search-locale').value;
+
+            // Get user location from dropdown
+            const locationValue = document.getElementById('user-location').value;
+            let userLat = null;
+            let userLng = null;
+            if (locationValue) {
+                const [lat, lng] = locationValue.split(',').map(parseFloat);
+                userLat = lat;
+                userLng = lng;
+            }
+
+            const results = searchLocations(query, locale, userLat, userLng);
+
+            // Log request
+            const logEntry = {
+                timestamp: new Date(),
+                query,
+                locale,
+                userLocation: userLat && userLng ? { lat: userLat, lng: userLng } : null,
+                carrierCodeFlag: settings.carrierCodeFlag,
+                weights: { ...settings.weights },
+                resultCount: results.length,
+                results: results.map(r => ({
+                    code: r.station.code,
+                    type: 'station',
+                    countryCode: r.station.country,
+                    names: r.station.names.map(n => ({
+                        languageCode: n.locale,
+                        name: n.name
+                    })),
+                    score: r.finalScore,
+                    bestMatch: r.matchedIdentifier,
+                    boostScore: 0,
+                    _debug: {
+                        matchedType: r.matchedType,
+                        matchedLocale: r.matchedLocale,
+                        matchType: r.matchType,
+                        level: r.level,
+                        matchScore: r.matchScore,
+                        trafficScore: r.trafficScore,
+                        distanceScore: r.distanceScore,
+                        distance: r.distance
+                    }
+                }))
+            };
+
+            requestLog.unshift(logEntry);
+            updateLogDisplay();
+
+            // Show dropdown
+            const dropdown = document.getElementById(dropdownId);
+            dropdown.innerHTML = '';
+
+            if (results.length === 0) {
+                dropdown.innerHTML = '<div class="autocomplete-item">No results found</div>';
+            } else {
+                results.forEach(result => {
+                    const item = document.createElement('div');
+                    item.className = 'autocomplete-item';
+                    item.innerHTML = `
+                        <strong>${result.displayName}</strong>
+                        <small>${result.station.code} • Score: ${result.finalScore.toFixed(3)} • Level: ${result.level}</small>
+                    `;
+                    item.addEventListener('click', () => {
+                        document.getElementById(inputField).value = result.displayName;
+                        dropdown.style.display = 'none';
+                    });
+                    dropdown.appendChild(item);
+                });
+            }
+
+            dropdown.style.display = 'block';
+        }
+
+        function updateLogDisplay() {
+            const container = document.getElementById('log-container');
+            container.innerHTML = '';
+
+            if (requestLog.length === 0) {
+                container.innerHTML = '<p style="color: #7f8c8d;">No requests yet. Click on the search fields to start.</p>';
+                return;
+            }
+
+            requestLog.forEach((log, idx) => {
+                const logItem = document.createElement('div');
+                logItem.className = 'log-item';
+                logItem.innerHTML = `
+                    <div class="log-header">
+                        Request #${requestLog.length - idx} - ${log.timestamp.toLocaleTimeString()}
+                    </div>
+                    <div class="log-details">
+                        Query: "${log.query}" | Locale: ${log.locale} | Results: ${log.resultCount}
+                        ${log.userLocation ? ` | Location: ${log.userLocation.lat.toFixed(4)}, ${log.userLocation.lng.toFixed(4)}` : ''}
+                    </div>
+                    <div class="log-response">
+${JSON.stringify({
+    locations: log.results.map(r => ({
+        timestamp: log.timestamp.getTime(),
+        type: r.type,
+        code: r.code,
+        countryCode: r.countryCode,
+        names: r.names,
+        score: parseFloat(r.score.toFixed(3)),
+        bestMatch: r.bestMatch,
+        boostScore: r.boostScore,
+        _debug: {
+            matchedType: r._debug.matchedType,
+            matchedLocale: r._debug.matchedLocale,
+            matchType: r._debug.matchType,
+            level: r._debug.level,
+            scores: {
+                match: parseFloat(r._debug.matchScore.toFixed(3)),
+                traffic: parseFloat(r._debug.trafficScore.toFixed(3)),
+                distance: parseFloat(r._debug.distanceScore.toFixed(3)),
+                final: parseFloat(r.score.toFixed(3))
+            },
+            distance_km: r._debug.distance ? parseFloat(r._debug.distance.toFixed(1)) : null,
+            weights: log.weights
+        }
+    }))
+}, null, 2)}
+                    </div>
+                `;
+
+                logItem.addEventListener('click', () => {
+                    logItem.classList.toggle('expanded');
+                });
+
+                container.appendChild(logItem);
+            });
+        }
+
+        // Search event listeners
+        document.getElementById('search-from').addEventListener('focus', function() {
+            if (this.value === '') {
+                performSearch('search-from', 'autocomplete-from');
+            }
+        });
+
+        document.getElementById('search-from').addEventListener('input', function() {
+            performSearch('search-from', 'autocomplete-from');
+        });
+
+        document.getElementById('search-to').addEventListener('focus', function() {
+            if (this.value === '') {
+                performSearch('search-to', 'autocomplete-to');
+            }
+        });
+
+        document.getElementById('search-to').addEventListener('input', function() {
+            performSearch('search-to', 'autocomplete-to');
+        });
+
+        // Close dropdowns when clicking outside
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.autocomplete-wrapper')) {
+                document.getElementById('autocomplete-from').style.display = 'none';
+                document.getElementById('autocomplete-to').style.display = 'none';
+            }
+        });
+
+        // Update search on locale/location change
+        document.getElementById('search-locale').addEventListener('change', () => {
+            const fromInput = document.getElementById('search-from');
+            const toInput = document.getElementById('search-to');
+
+            if (fromInput.value) performSearch('search-from', 'autocomplete-from');
+            if (toInput.value) performSearch('search-to', 'autocomplete-to');
+        });
+
+        document.getElementById('user-location').addEventListener('change', () => {
+            const fromInput = document.getElementById('search-from');
+            const toInput = document.getElementById('search-to');
+
+            if (fromInput.value) performSearch('search-from', 'autocomplete-from');
+            if (toInput.value) performSearch('search-to', 'autocomplete-to');
+        });
+    </script>
+</body>
+</html>
